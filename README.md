@@ -178,3 +178,100 @@ These shelf-life values are project assumptions and have not been independently 
 The model uses RECORDED_AT as the storage-age reference date. Actual storage conditions, temperature variations, humidity, and commodity-specific handling are not currently incorporated into the spoilage calculation.
 
 A SQL data test validates the shelf-life and spoilage calculation rules.
+## dbt Profile Configuration
+
+### 1. profiles.yml Location
+
+dbt reads the Snowflake connection profile from:
+
+- Windows: `%USERPROFILE%\.dbt\profiles.yml`
+- This file must remain outside the Git repository.
+- Never commit `profiles.yml`, passwords, tokens, private keys, or other credentials.
+
+### 2. Profile Expectations
+
+The profile name must match the `profile` value in `dbt_project.yml`.
+
+For this project:
+
+- Profile name: `my_dbt_project`
+- Target: `dev`
+- Adapter: `snowflake`
+
+Example configuration (use your own local credentials):
+
+```yaml
+my_dbt_project:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: <your_snowflake_account>
+      user: <your_snowflake_username>
+      password: "{{ env_var('DBT_ENV_SECRET_PASSWORD') }}"
+      role: SYSADMIN
+      database: SNOWFLAKE_LEARNING_DB
+      warehouse: COMPUTE_WH
+      schema: PUBLIC
+      threads: 4
+```
+
+Do not replace placeholders with real credentials in committed documentation.
+
+### 3. Target Configuration
+
+The `dev` target is intended for development and validation.
+
+Before running dbt, verify:
+
+- The Snowflake account and username are correct.
+- The selected role has the required permissions.
+- The warehouse is available.
+- The database and schema exist.
+- The target points to the intended development environment.
+
+### 4. Safe Execution Commands
+
+Run commands from the project root with the virtual environment activated.
+
+```powershell
+# Validate dbt configuration and connection
+dbt debug
+
+# Validate project configuration
+dbt parse
+
+# Compile SQL without executing models
+dbt compile
+
+# Run a selected model
+dbt run --select stg_sensor
+
+# Run selected data tests
+dbt test --select stg_sensor
+
+# Run all data tests
+dbt test
+```
+
+Use `dbt run`, `dbt build`, and `dbt seed` carefully because they can create or modify objects in Snowflake.
+
+Review the selected models and active target before execution.
+
+### 5. Credential Safety
+
+- Keep `profiles.yml` in the user's `.dbt` directory.
+- Use environment variables for passwords.
+- Never paste passwords or tokens into SQL files or README documentation.
+- Keep `.env` and other secret files out of Git.
+- Review `git status` and staged changes before committing.
+- Never use `git add .` without reviewing the files.
+
+Example PowerShell environment variable:
+
+```powershell
+$env:DBT_ENV_SECRET_PASSWORD = "your_password"
+```
+
+This sets the password for the current PowerShell session only.
+
