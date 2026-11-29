@@ -179,28 +179,9 @@ def generate_event(
         )
         st["vibration_g"] = round(random.uniform(0.40, 0.65), 3)
     else:
-        st["temperature_c"] = clamp(
-            st["temperature_c"]
-            + (container["temp_target"] - st["temperature_c"]) * 0.2
-            + random.uniform(-0.25, 0.25),
-            -5.0,
-            35.0,
-        )
-        st["humidity_pct"] = clamp(
-            st["humidity_pct"]
-            + (container["humidity_target"] - st["humidity_pct"]) * 0.15
-            + random.uniform(-0.6, 0.6),
-            40.0,
-            100.0,
-        )
-        st["vibration_g"] = clamp(
-            st["vibration_g"]
-            + (0.15 - st["vibration_g"]) * 0.3
-            + random.uniform(-0.02, 0.03),
-            0.01,
-            2.0,
-        )
-
+        st["temperature_c"] = clamp(st["temperature_c"] + (container["temp_target"] - st["temperature_c"]) * 0.15 + random.uniform(-0.2, 0.25), container["temp_target"] - 0.6, container["temp_target"] + 0.6)
+        st["humidity_pct"] = clamp(st["humidity_pct"] + (container.get("humidity_target", 65.0) - st["humidity_pct"]) * 0.15 + random.uniform(-1.0, 1.0), container.get("humidity_target", 80.0) - 2.5, container.get("humidity_target", 80.0) + 2.5)
+        st["vibration_g"] = clamp(st["vibration_g"] + (0.08 - st["vibration_g"]) * 0.25 + random.uniform(-0.01, 0.01), 0.04, 0.14)
     temp_out = -99.9 if anomaly == "SENSOR_DROPOUT" else round(st["temperature_c"], 2)
     hum_out = -1.0 if anomaly == "SENSOR_DROPOUT" else round(st["humidity_pct"], 2)
     vib_out = -1.0 if anomaly == "SENSOR_DROPOUT" else round(st["vibration_g"], 3)
