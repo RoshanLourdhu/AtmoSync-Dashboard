@@ -275,3 +275,38 @@ $env:DBT_ENV_SECRET_PASSWORD = "your_password"
 
 This sets the password for the current PowerShell session only.
 
+Data Quality Classification and Issue Precedence
+
+The "fct_commodity_data_quality" model classifies commodity records into PASS, WARNING, and FAIL.
+
+Classification Rules
+
+Classification| Rule
+PASS| All required commodity fields are valid
+WARNING| Reserved for future non-critical data quality issues
+FAIL| Required fields are missing or contain invalid values
+
+Issue Rule Precedence
+
+When multiple issues occur in one record, the first matching rule is applied:
+
+1. Missing Commodity Name
+2. Missing Category
+3. Missing Price
+4. Invalid Price
+5. Missing Quantity
+6. Invalid Quantity
+7. Missing Location
+8. Valid
+
+Only the first matching issue is reported in "DATA_QUALITY_STATUS".
+
+Validation
+
+- Classification values are tested using accepted values.
+- Issue precedence is verified using eight SQL test scenarios.
+- The precedence test passed successfully.
+
+Current data: 5 PASS, 0 WARNING, 0 FAIL.
+
+WARNING classification is reserved for future non-critical validation rules.

@@ -35,6 +35,20 @@ quality_checks AS (
 SELECT
     *,
     CASE
+        WHEN DATA_QUALITY_STATUS = 'Valid' THEN 'PASS'
+        WHEN DATA_QUALITY_STATUS IN (
+            'Missing Commodity Name',
+            'Missing Category',
+            'Missing Price',
+            'Invalid Price',
+            'Missing Quantity',
+            'Invalid Quantity',
+            'Missing Location'
+        ) THEN 'FAIL'
+        ELSE 'WARNING'
+    END AS QUALITY_CLASSIFICATION,
+
+    CASE
         WHEN DATA_QUALITY_STATUS = 'Valid' THEN 1
         ELSE 0
     END AS IS_VALID_RECORD
