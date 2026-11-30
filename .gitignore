@@ -29,6 +29,10 @@ build/
 dbt_analytics/target/
 dbt_analytics/dbt_packages/
 dbt_analytics/logs/
+dbt_analytics/.user.yml
+
+# Local Superset dashboard backup snapshots
+reports/superset_backups/
 
 # Temporary files
 tmp/
