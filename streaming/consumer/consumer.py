@@ -506,3 +506,54 @@ class SensorKafkaConsumer:
                 logger.warning("Error closing Snowflake connection: %s", exc)
             self._snowflake_conn = None
         logger.info("SensorKafkaConsumer shutdown complete.")
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint for continuous Kafka -> Snowflake ingestion."""
+    import argparse
+    import signal
+    import threading
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+    parser = argparse.ArgumentParser(
+        description="AtmoSync Kafka consumer writing validated sensor batches to Snowflake."
+    )
+    parser.add_argument(
+        "--max-batches",
+        type=int,
+        default=None,
+        help="Optional maximum number of poll batches before exiting cleanly.",
+    )
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=None,
+        help="Optional override for KAFKA_BATCH_SIZE.",
+    )
+    args = parser.parse_args(argv)
+
+    cfg = ConsumerConfig.from_env()
+    if args.batch_size is not None:
+        cfg.batch_size = args.batch_size
+
+    stop_event = threading.Event()
+
+    def _handle_signal(_signum: int, _frame: Any) -> None:
+        logger.info("Shutdown signal received; stopping SensorKafkaConsumer.")
+        stop_event.set()
+
+    previous_sigint = signal.getsignal(signal.SIGINT)
+    signal.signal(signal.SIGINT, _handle_signal)
+    try:
+        consumer = SensorKafkaConsumer(config=cfg)
+        consumer.run(max_batches=args.max_batches, stop_event=stop_event)
+        return 0
+    finally:
+        signal.signal(signal.SIGINT, previous_sigint)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

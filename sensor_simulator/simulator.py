@@ -213,3 +213,138 @@ class SensorSimulator:
         for _ in range(max(1, num_batches)):
             all_events.extend(self.generate_batch())
         return export_events_to_csv(all_events, filepath, include_header=include_header)
+
+
+def build_cli_parser():
+    """Build argument parser for continuous sensor simulation and streaming."""
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="AtmoSync continuous IoT sensor simulator and Kafka streamer."
+    )
+    parser.add_argument(
+        "--interval",
+        type=float,
+        default=5.0,
+        help="Seconds between generated sensor batches (default: 5.0).",
+    )
+    parser.add_argument(
+        "--max-cycles",
+        type=int,
+        default=None,
+        help="Optional maximum number of batches to emit before exiting cleanly.",
+    )
+    parser.add_argument(
+        "--topic",
+        type=str,
+        default=None,
+        help="Target Kafka topic (defaults to KAFKA_TOPIC_SENSOR_DATA or container-sensor-data).",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Generate and print sensor events without publishing to Kafka.",
+    )
+    return parser
+
+
+def run_continuous_simulation(
+    *,
+    interval_seconds: float = 5.0,
+    max_cycles: int | None = None,
+    topic: str | None = None,
+    dry_run: bool = False,
+) -> dict[str, int]:
+    """Run continuous sensor generation (and Kafka streaming unless dry_run=True)."""
+    import json
+    import logging
+    import signal
+    import threading
+    import time
+
+    if interval_seconds < 0:
+        raise ValueError("interval_seconds must be >= 0.")
+
+    logger = logging.getLogger("atmosync.simulator")
+    simulator = SensorSimulator()
+    stop_event = threading.Event()
+
+    def _handle_signal(_signum: int, _frame: Any) -> None:
+        logger.info("Shutdown signal received; stopping continuous simulation.")
+        stop_event.set()
+
+    is_main_thread = threading.current_thread() is threading.main_thread()
+    previous_sigint = signal.getsignal(signal.SIGINT) if is_main_thread else None
+    if is_main_thread:
+        signal.signal(signal.SIGINT, _handle_signal)
+
+    try:
+        if dry_run:
+            generated = 0
+            cycles = 0
+            while not stop_event.is_set():
+                if max_cycles is not None and cycles >= max_cycles:
+                    break
+                batch = simulator.generate_batch()
+                generated += len(batch)
+                cycles += 1
+                for ev in batch:
+                    print(json.dumps(ev), flush=True)
+                if interval_seconds > 0 and (max_cycles is None or cycles < max_cycles):
+                    stop_event.wait(timeout=interval_seconds)
+            logger.info(
+                "Dry-run simulation stopped: generated=%d, delivered=0, failed=0",
+                generated,
+            )
+            return {"produced": generated, "delivered": 0, "failed": 0}
+
+        from streaming.producer.producer import ProducerConfig, SensorKafkaProducer
+
+        cfg = ProducerConfig.from_env()
+        if topic:
+            cfg.topic = topic
+        producer = SensorKafkaProducer(config=cfg)
+        stats = producer.stream_simulation(
+            simulator,
+            max_cycles=max_cycles,
+            interval_seconds=interval_seconds,
+            stop_event=stop_event,
+            topic=cfg.topic,
+        )
+        summary = {
+            "produced": stats.produced,
+            "delivered": stats.delivered,
+            "failed": stats.failed,
+        }
+        logger.info(
+            "Continuous simulation summary: generated=%d, delivered=%d, failed=%d",
+            summary["produced"],
+            summary["delivered"],
+            summary["failed"],
+        )
+        return summary
+    finally:
+        if is_main_thread and previous_sigint is not None:
+            signal.signal(signal.SIGINT, previous_sigint)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint for continuous AtmoSync sensor simulation."""
+    import logging
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+    args = build_cli_parser().parse_args(argv)
+    run_continuous_simulation(
+        interval_seconds=args.interval,
+        max_cycles=args.max_cycles,
+        topic=args.topic,
+        dry_run=args.dry_run,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
