@@ -150,4 +150,17 @@ Follow this step-by-step workflow when deploying the live dashboard:
 | Stage | Verification Status | Operational Reality |
 | :--- | :--- | :--- |
 | **Offline Testing (`pytest`)** | Verified in `tests/test_dbt_and_dashboard_integration.py` | Verifies `docker-compose.yml` service dependencies, Python syntax of `superset_config.py`, package declarations in `requirements-local.txt`, all 4 dataset definitions, 15 calculated KPI metrics, 15 chart slices, and native filter targets in `datasets_and_charts.yaml`. |
-| **Live Interactive Dashboard** | Pending Live Environment | Requires running Docker daemon, initializing the Superset container stack, and establishing an active connection to live Snowflake data marts. |
+| **Live Interactive Dashboard** | Pending Live Environment | Requires running Docker daemon, initializing the Superset container stack, and establishing an active connection to live Snowflake data marts (`ANALYTICS_STAGING`, `ANALYTICS_MARTS`). |
+
+---
+
+## 7. Known Limitations & Reproducible Dashboard Export
+
+- **Snowflake Column Casing:** Snowflake reflects unquoted column identifiers in UPPERCASE (`CONTAINER_ID`, `RECORDED_AT`, etc.) when queried via Superset's `/api/v1/chart/data` endpoint.
+- **No Historical Route Map:** The canonical 7-field sensor schema (`container_id`, `shipment_id`, `commodity`, `temperature`, `humidity`, `vibration`, `timestamp`) has no GPS or origin-destination fields; route coordinates are intentionally not fabricated.
+- **No Wholesale Market Price Spreads:** `FCT_ARBITRAGE_OPPORTUNITIES` exposes telemetry, spoilage risk, and rerouting recommendations without fabricated market prices.
+- **Reproducible Export / Import:**
+  ```bash
+  docker exec dashboard-superset-1 superset export-dashboards -f /tmp/atmosync_dashboard_export.zip
+  docker cp dashboard-superset-1:/tmp/atmosync_dashboard_export.zip dashboard/dashboards/atmosync_dashboard_export.zip
+  ```

@@ -1,11 +1,15 @@
 # AtmoSync Superset Datasets and KPI Metrics Specification
-# Defines semantic layers and charts derived from dbt analytical models.
+# Defines semantic layers and charts derived from dbt analytical models in ATMOSYNC_DB.
+# Note: dbt materializes these in Snowflake schemas ANALYTICS_STAGING and ANALYTICS_MARTS,
+# and Snowflake reflects unquoted column names in UPPERCASE (e.g. CONTAINER_ID, RECORDED_AT).
 
 database_name: "AtmoSync Snowflake"
+database: "ATMOSYNC_DB"
 
 datasets:
   - table_name: "STG_SENSOR_READINGS"
     schema: "STAGING"
+    snowflake_schema: "ANALYTICS_STAGING"
     description: "Raw validated container sensor time-series telemetry."
     metrics:
       - metric_name: "avg_temperature"
@@ -29,6 +33,7 @@ datasets:
 
   - table_name: "FCT_SPOILAGE_RISK"
     schema: "MARTS"
+    snowflake_schema: "ANALYTICS_MARTS"
     description: "Container risk scores and classification based on thermal and environmental thresholds."
     metrics:
       - metric_name: "critical_container_count"
@@ -46,6 +51,7 @@ datasets:
 
   - table_name: "FCT_ARBITRAGE_OPPORTUNITIES"
     schema: "MARTS"
+    snowflake_schema: "ANALYTICS_MARTS"
     description: "Latest operational container status and rerouting candidate flags."
     metrics:
       - metric_name: "reroute_candidates_count"
@@ -54,6 +60,7 @@ datasets:
 
   - table_name: "FCT_SENSOR_DATA_QUALITY"
     schema: "MARTS"
+    snowflake_schema: "ANALYTICS_MARTS"
     description: "Audit and data-quality profiling mart classifying raw sensor events into PASS, WARNING, or FAIL with granular anomaly flags and issue reasons."
     columns:
       - name: "container_id"
