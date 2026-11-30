@@ -1,282 +1,257 @@
-# AtmoSync Dashboard
+# AtmoSync — Micro-Climate Arbitrage Analytics
 
-> **Real-time container monitoring, spoilage risk prediction, and commodity arbitrage intelligence for perishable goods in transit.**
+> **Real-time cold-chain container telemetry, data quality monitoring, spoilage risk prediction, and simulated route arbitrage intelligence for perishable agricultural cargo.**
 
 Repository: [RoshanLourdhu/AtmoSync-Dashboard](https://github.com/RoshanLourdhu/AtmoSync-Dashboard)  
-Active Foundation Branch: `roshan`  
-Internship Timeline: Official Start Date — **5 November 2026**
+Release Branch: `main` | Integration Branch: `roshan`
 
 ---
 
 ## 1. Project Overview
 
-AtmoSync is an enterprise-grade IoT streaming, analytical modeling, and business intelligence platform designed to monitor cold-chain cargo containers transporting perishable agricultural commodities (such as Avocados, Mangoes, and Bananas).
-
-### Core Objectives:
-1. **IoT Simulation:** Generate realistic telemetric readings (temperature, humidity, vibration) including transit fluctuations and abnormal condition spikes.
-2. **Event Streaming:** Stream validated sensor events in real-time over Apache Kafka.
-3. **Data Warehousing:** Ingest raw events into Snowflake (`ATMOSYNC_DB.RAW.SENSOR_READINGS`).
-4. **Data Modeling & Transformation:** Transform and clean sensor history using dbt models.
-5. **Predictive Spoilage Analytics:** Compute cumulative thermal stress and predict commodity-specific spoilage risks.
-6. **Market Arbitrage Intelligence:** Analyze destination market prices against transit health to identify rerouting opportunities.
-7. **Executive Dashboards:** Visualize real-time container states, transit alerts, and financial intelligence in Apache Superset.
+**AtmoSync** is an end-to-end IoT data engineering and business intelligence platform built to monitor refrigerated shipping containers transporting perishable agricultural commodities (`Avocados`, `Mangoes`, `Bananas`). It captures real-time micro-climate telemetry, validates event contracts, persists raw streams into Snowflake, transforms data with dbt into spoilage and rerouting marts, and presents operational and data-quality insights through **Apache Superset** and **Streamlit**.
 
 ---
 
-## 2. System Architecture
+## 2. Business Problem
 
-```text
-+----------------------------+
-|  Python Sensor Simulator   |  (Sam Roshan: sensor_simulator/)
-+----------------------------+
-              |
-              | Raw JSON Events (Validating against sensor_reading.schema.json)
-              v
-+----------------------------+
-|       Kafka Producer       |  (Sam / Roshan: streaming/producer/)
-+----------------------------+
-              |
-              | Topic: container-sensor-data
-              v
-+----------------------------+
-|       Kafka Consumer       |  (Roshan: streaming/consumer/)
-+----------------------------+
-              |
-              | Pre-ingestion validation & dead-letter routing
-              v
-+----------------------------+
-|    Snowflake Raw Table     |  (Roshan: ATMOSYNC_DB.RAW.SENSOR_READINGS)
-+----------------------------+
-              |
-              v
-+----------------------------+
-|     dbt Transformations    |  (Nisha: dbt_analytics/)
-| - stg_sensor_readings      |
-| - int_container_conditions |
-| - fct_spoilage_risk        |
-| - fct_arbitrage_opps       |
-+----------------------------+
-              |
-              v
-+----------------------------+
-|  Apache Superset Dashboard |  (Navya: dashboard/)
-+----------------------------+
+Temperature excursions, elevated relative humidity, and mechanical vibration during transit accelerate produce spoilage. Without timely visibility into remaining shelf life versus remaining transit time, shipments risk arriving spoiled at distant destination markets—resulting in total cargo loss instead of timely rerouting or local liquidation.
+
+---
+
+## 3. Project Objectives
+
+1. **Continuous Telemetry Monitoring:** Stream temperature (°C), relative humidity (%), and vibration (g) across monitored containers.
+2. **Contract & Data Quality Enforcement:** Validate every incoming event against a strict 7-field JSON Schema and isolate malformed payloads.
+3. **Spoilage Risk & Time-to-Spoilage Estimation:** Quantify cumulative thermal/humidity/vibration stress and estimate remaining shelf life in hours.
+4. **Route Feasibility & Arbitrage Intelligence:** Compare estimated time-to-spoilage against candidate destination transit durations and simulated market net revenues.
+5. **Dual-UI Observability:** Deliver executive cold-chain analytics in **Apache Superset** and supporting data-quality/config validation in **Streamlit**.
+
+---
+
+## 4. Key Features
+
+- **Continuous IoT Simulator:** Configurable interval CLI (`--interval 5.0`), mean-reverting physics, anomaly injection, and `Ctrl+C` shutdown.
+- **Kafka Streaming:** Partitioned by `container_id` on topic `container-sensor-data`, with delivery callbacks, bounded retries, and manual post-insert offset commits.
+- **Schema Validation & DLQ Isolation:** Enforces Draft 2020-12 JSON Schema (`shared/schemas/sensor_reading.schema.json`) before Snowflake persistence.
+- **Snowflake RAW Ingestion:** Atomic multi-row `INSERT ... SELECT PARSE_JSON(...) FROM VALUES ...` into `ATMOSYNC_DB.RAW.SENSOR_READINGS`.
+- **dbt Analytics (`ANALYTICS_STAGING`, `ANALYTICS_MARTS`):** Staging deduplication, 11-flag data quality profiling, incremental spoilage-risk modeling, route feasibility matrix, and rerouting recommendations.
+- **Automated dbt Scheduler:** Non-overlapping Python scheduler (`scripts/run_dbt_scheduler.py`) targeting `ANALYTICS`.
+- **Critical Container Alerting:** Deduplicated alert manager (`shared/alerting/critical_alerts.py`) supporting Console, Slack webhook, and SMTP email interfaces.
+- **Apache Superset Dashboard (`ID=1`):** Light-theme UI with 5 datasets, 12 charts/KPIs, 10 scoped native filters, and 30-second auto-refresh.
+- **Streamlit Data Quality Monitor:** Supporting UI (`dashboard/streamlit_app.py`) for YAML config validation and JSON quality report inspection.
+
+---
+
+## 5. System Architecture
+
+```mermaid
+flowchart LR
+    SIM["Python Sensor Simulator<br/>(sensor_simulator/simulator.py)"] --> PROD["Kafka Producer<br/>(streaming/producer/producer.py)"]
+    PROD --> KAFKA["Apache Kafka<br/>(container-sensor-data, 3 partitions)"]
+    KAFKA --> CONS["Kafka Consumer<br/>(streaming/consumer/consumer.py)"]
+    CONS -->|7-Field JSON Schema| SFRAW["Snowflake RAW<br/>(ATMOSYNC_DB.RAW.SENSOR_READINGS)"]
+    SFRAW --> DBT["dbt Analytics + Scheduler<br/>(scripts/run_dbt_scheduler.py)"]
+    DBT --> STG["ANALYTICS_STAGING<br/>(STG_SENSOR_READINGS view)"]
+    DBT --> MARTS["ANALYTICS_MARTS<br/>(DQ, Spoilage, Routes, Arbitrage)"]
+    STG --> SUP["Apache Superset<br/>http://localhost:8088/superset/dashboard/1/"]
+    MARTS --> SUP
+    MARTS --> ALERT["Critical Alert Manager<br/>(shared/alerting/critical_alerts.py)"]
+    CFG["YAML & JSON Quality Reports"] --> ST["Streamlit Data Quality UI<br/>http://localhost:8501/"]
 ```
 
 ---
 
-## 3. Team Members & Responsibilities
+## 6. Technology Stack
 
-| Member | Role | Primary Modules | Focus Areas |
-|---|---|---|---|
-| **Roshan** | Project Lead & Backend Engineer | `streaming/`, `snowflake/`, `shared/` | Architecture coordination, Kafka consumer, schema validation, Snowflake raw table design & ingestion |
-| **Sam Roshan** | Sensor Simulation & Producer | `sensor_simulator/`, `streaming/producer/` | IoT sensor telemetry generation, abnormal condition modeling, Kafka producer client integration |
-| **Nisha** | Data Engineering & Analytics | `dbt_analytics/` | Data preprocessing, dbt transformation models, spoilage risk formulas, market price integration |
-| **Navya** | Visualization & Dashboard | `dashboard/` | Apache Superset configuration, real-time container monitoring views, spoilage alerts, arbitrage charts |
-
-Detailed roles and handoff boundaries are documented in [docs/team_responsibilities.md](docs/team_responsibilities.md).
+- **Language & Runtime:** Python `3.11.9`
+- **Streaming:** Apache Kafka `3.7.1` (Docker KRaft), `confluent-kafka`
+- **Data Warehouse:** Snowflake (`ATMOSYNC_DB`), `snowflake-connector-python`
+- **Transformations & Testing:** `dbt-core` `1.13.0-b1`, `dbt-snowflake` `1.12.5`
+- **BI & Monitoring UIs:** Apache Superset `6.1.0` (PostgreSQL `13`, Redis `6`), Streamlit `1.67.0`
+- **Testing & Quality:** `pytest`, `jsonschema`, `PyYAML`, GitHub Actions CI
 
 ---
 
-## 4. Branch Strategy & Team Workflow
-
-To prevent code collisions and ensure smooth review integration, all work is partitioned into dedicated feature branches:
-
-* `roshan` — Project lead foundation, Kafka consumer, and Snowflake backend.
-* `sam-roshan` — Sensor simulator and Kafka producer development.
-* `nisha` — Data cleaning pipelines and dbt analytics models.
-* `navya` — Apache Superset dashboards and visualization assets.
-* `main` — Protected production integration branch (updated only via Pull Requests).
-
-### Key Rules:
-1. Work strictly on your assigned branch. Never commit directly to another member's branch or to `main`.
-2. All changes must be tested locally before committing (`pytest tests/`).
-3. Commit messages must follow Conventional Commits (e.g., `feat:`, `fix:`, `docs:`).
-4. Cross-branch integration into `main` requires an integration Pull Request coordinated by Roshan.
-
-See [docs/branch_workflow.md](docs/branch_workflow.md) and [docs/team_commit_policy.md](docs/team_commit_policy.md) for complete details.
-
----
-
-## 5. Repository Layout
+## 7. Repository Structure
 
 ```text
-AtmoSync-Dashboard/
-├── README.md                 # Primary project overview and quickstart
-├── .gitignore                # Protects credentials and untracked datasets
-├── .env.example              # Environment configuration template
-├── requirements.txt          # Python dependencies
-├── docs/                     # Comprehensive architecture and team documentation
-│   ├── project_overview.md   # Project scope and business purpose
-│   ├── system_architecture.md# Detailed technical data flow
-│   ├── data_contract.md      # Sensor event schema specification
-│   ├── integration_guide.md  # Inter-module handoffs and boundaries
-│   ├── team_responsibilities.md # Ownership matrix
-│   ├── team_commit_policy.md # Internship review commit requirements
-│   ├── team_onboarding.md    # Developer onboarding guide (Windows)
-│   ├── branch_workflow.md    # Branching rules and PR process
-│   └── component_status.md   # Live status and ownership table
-├── shared/
-│   ├── schemas/              # Formal JSON Schemas (sensor_reading.schema.json)
-│   └── config/               # Shared non-secret configuration
-├── sensor_simulator/         # [Sam] Mock IoT sensor simulation engine
+Project-1-AtmoSync/
+├── .github/workflows/pipeline_ci.yml      # Offline CI validation workflow
+├── .env.example                           # Root Kafka & Snowflake env template
+├── docker-compose.kafka.yml               # Local KRaft Kafka broker & topic init
+├── requirements.txt                       # Core Python dependencies
+├── sensor_simulator/
+│   └── simulator.py                       # Continuous IoT simulator & CLI
 ├── streaming/
-│   ├── producer/             # [Sam / Roshan] Kafka event publisher
-│   └── consumer/             # [Roshan] Kafka subscriber and validation worker
+│   ├── producer/producer.py               # Validated Kafka producer
+│   └── consumer/consumer.py               # Batch Kafka -> Snowflake consumer & CLI
+├── shared/
+│   ├── schemas/sensor_reading.schema.json # Canonical 7-field JSON Schema
+│   ├── validation/sensor_validator.py     # Schema validation helpers
+│   └── alerting/critical_alerts.py        # Deduplicated critical alerting module
 ├── snowflake/
-│   ├── schemas/              # [Roshan] Snowflake database and schema DDL
-│   └── sql/                  # [Roshan] Table DDL and ingestion SQL
-├── dbt_analytics/            # [Nisha] dbt analytical project
-├── dashboard/                # [Navya] Apache Superset datasets and dashboard exports
-├── tests/                    # Automated unit, schema, and integration tests
-└── scripts/                  # Utility and setup automation scripts
+│   ├── connection.py                      # Snowflake connection factory
+│   ├── ingestion.py                       # Atomic batch RAW ingestion
+│   └── sql/001_create_raw_sensor_readings.sql
+├── dbt_analytics/
+│   ├── dbt_project.yml                    # dbt configuration (STAGING view, transient MARTS)
+│   ├── profiles.yml.example               # Env-driven Snowflake profile (DBT_TARGET_SCHEMA=ANALYTICS)
+│   ├── seeds/mock_market_routes.csv       # Simulated market & route reference data
+│   ├── models/staging/stg_sensor_readings.sql
+│   ├── models/marts/
+│   │   ├── fct_sensor_data_quality.sql
+│   │   ├── fct_spoilage_risk.sql
+│   │   ├── fct_route_market_options.sql
+│   │   └── fct_arbitrage_opportunities.sql
+│   └── tests/                             # Singular dbt data & business-rule tests
+├── dashboard/
+│   ├── docker-compose.yml                 # Superset, PostgreSQL, Redis stack
+│   ├── config/superset_config.py          # Superset configuration & feature flags
+│   ├── dashboards/datasets_and_charts.yaml
+│   ├── streamlit_app.py                   # Supporting Streamlit Data Quality UI
+│   └── data_quality/                      # Validators, report generator, and tests
+├── scripts/
+│   ├── run_dbt_scheduler.py               # Automated non-overlapping dbt runner
+│   ├── smoke_test_pipeline_e2e.py         # 10-stage E2E pipeline smoke harness
+│   ├── mid_review_readiness.py            # Acceptance audit script
+│   └── benchmark_kafka_pipeline.py        # Kafka throughput benchmark
+├── docs/                                  # Architecture, data contract, KPI & audit docs
+├── reports/                               # Mid-review reports, demo guide, perf audit
+└── tests/                                 # Unit & integration test suites
 ```
 
 ---
 
-## 6. Local Setup & Quickstart
+## 8. Canonical Sensor Event Schema
 
-### Prerequisites
-- Windows 10/11 with PowerShell
-- Git 2.40+ installed
-- Python 3.11+ installed
+All Kafka messages on `container-sensor-data` strictly conform to `shared/schemas/sensor_reading.schema.json` (7 mandatory fields; no GPS fields):
 
-### Step-by-Step Environment Setup
-```powershell
-# 1. Clone the repository
-git clone https://github.com/RoshanLourdhu/AtmoSync-Dashboard.git
-cd AtmoSync-Dashboard
-
-# 2. Switch to your assigned feature branch (example: sam-roshan)
-git checkout sam-roshan
-
-# 3. Create and activate a virtual environment
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-
-# 4. Install dependencies
-pip install -r requirements.txt
-
-# 5. Create local environment configuration
-Copy-Item .env.example .env
-```
-
-*Note: Update `.env` with your local connection credentials. Never commit `.env` to Git.*  
-Complete step-by-step instructions are available in [docs/team_onboarding.md](docs/team_onboarding.md).
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `container_id` | `string` | Unique container identifier (e.g., `C001`) |
+| `shipment_id` | `string` | Associated shipment identifier (e.g., `SHIP-1001`) |
+| `commodity` | `string` | Perishable cargo (`Avocados`, `Mangoes`, `Bananas`) |
+| `temperature` | `number` | Internal temperature (°C) |
+| `humidity` | `number` | Relative humidity (%) |
+| `vibration` | `number` | Mechanical vibration magnitude (g) |
+| `timestamp` | `string` | RFC 3339 UTC timestamp (e.g., `2026-11-30T10:37:46Z`) |
 
 ---
 
-## 7. Current Implementation Status
+## 9. Setup Requirements & Installation (Windows PowerShell)
 
-| Component | Owner | Directory | Status |
-|---|---|---|---|
-| **Sensor Simulator** | Sam | `sensor_simulator/` | Implemented (continuous physics drift, anomaly injection, schema standardization) |
-| **Kafka Producer** | Sam / Roshan integration | `streaming/producer/` | Implemented (confluent-kafka, pre-validation, container_id key partitioning, batch delivery) |
-| **Kafka Consumer** | Roshan | `streaming/consumer/` | Implemented (contract validation, DLQ quarantine, batching, offset management) |
-| **Data Validation** | Roshan | `shared/schemas/` & `tests/` | Implemented (JSON Schema draft 2020-12 runtime validator & automated test suite) |
-| **Snowflake Ingestion** | Roshan | `snowflake/` | Implemented (RAW landing DDL, connection manager, single & batch ingestion engine) |
-| **Data Transformations & Marts** | Nisha / Roshan integration | `dbt_analytics/` | Implemented (stg_sensor_readings, fct_spoilage_risk, fct_arbitrage_opportunities, schema tests) |
-| **Superset Dashboard Stack** | Navya / Roshan integration | `dashboard/` | Implemented (Docker Compose, snowflake-sqlalchemy, KPI blueprint, dataset specs, config CLI validator) |
-| **Pipeline E2E Smoke Testing** | Roshan | `tests/` & `scripts/` | Implemented (repeatable dual-mode 10-stage integration smoke test harness, 176 automated tests) |
-| **Automated CI Pipeline** | Roshan | `.github/workflows/` | Implemented (GitHub Actions pipeline_ci.yml: syntax, pytest, smoke test, dbt parse) |
-
-For full details and next implementation steps, see [docs/component_status.md](docs/component_status.md).
-
----
-
-## 8. Continuous Integration (CI) Pipeline
-
-AtmoSync utilizes GitHub Actions for continuous automated quality verification (`.github/workflows/pipeline_ci.yml`).
-
-### Workflow Triggers:
-- **Pushes:** to `main` and `roshan` branches.
-- **Pull Requests:** targeting `main`.
-- **Manual Execution:** via GitHub Actions `workflow_dispatch`.
-
-### Automated Verification Stages:
-1. **Python Syntax Compilation:** Verifies syntax integrity across all tracked Python source files via `py_compile`.
-2. **Dashboard Configuration Validation:** Validates semantic bindings, datasets, KPI expressions, and filter scopes in `datasets_and_charts.yaml`.
-3. **Automated Test Suite:** Runs all 176 unit, integration, and data-quality tests with `pytest` across `tests/` and `dashboard/data_quality/`.
-4. **End-to-End Pipeline Smoke Test:** Runs the repeatable 10-stage simulation harness (`smoke_test_pipeline_e2e.py --mode simulation`).
-5. **dbt Project Validation:** Validates dbt model graph, schema assertions, and macros via `dbt parse --no-partial-parse`.
-
-### Offline & Security Design:
-- **No Credentials Required:** The standard CI pipeline runs strictly offline. It requires no Snowflake passwords, Kafka broker connections, or Docker containers.
-- **Concurrency & Permissions:** Uses least-privilege `contents: read` permissions and cancels superseded runs on the same branch or pull request automatically.
-- **Test Visibility & Artifacts:** Generates a JUnit XML test report (`pytest-junit-report` artifact, retained 14 days), evaluates all validation stages even if an earlier check fails (`!cancelled()`), and publishes a stage summary to the GitHub Actions job summary.
-- **Viewing Execution Logs:** Navigate to the **Actions** tab on GitHub and select **AtmoSync Continuous Integration Pipeline** to review step timings, JUnit artifacts, and stage reports.
-- **Limitations:** Live external services (broker messaging, live Snowflake warehouse persistence) are intentionally tested separately using `scripts/smoke_test_pipeline_e2e.py --mode live`.
-
----
-
-## 9. Team Contribution-Day Audit Tool
-
-To help monitor daily branch-level participation across the team, AtmoSync includes [`scripts/team_commit_day_report.py`](scripts/team_commit_day_report.py).
-
-- **Contribution Days vs. Commit Counts:** Pushing multiple commits on the same calendar date counts as **1 distinct contribution day** (stored as a normalized set of calendar dates), not multiple days.
-- **Branch & Author Attribution:** Fetches remote refs (`origin`), inspects commits in `origin/main..origin/<branch>` so shared `main` commits are excluded, deduplicates commit hashes, matches authors by configured email/identity (excluding delegated commits authored by other team members), and reports unrecognized authors separately.
-- **Merge Policy & Timezone:** Merge-only commits are excluded by default (`--include-merges` to include). Author timestamps are normalized to `Asia/Kolkata` by default (`--timezone` to override) before extracting inclusive calendar dates (`--start`, `--end`).
-- **Usage:**
-  ```bash
-  python scripts/team_commit_day_report.py --start 2026-11-05 --end 2026-11-26
-  python scripts/team_commit_day_report.py --start 2026-11-05 --end 2026-11-26 --markdown docs/team_audit.md --csv docs/team_audit.csv
-  ```
-- **Limitations:** This is an independent Git history auditing convention for project lead visibility and may not exactly reproduce GitHub's official contribution graph or Infotact's official internship eligibility calculations.
-
----
-
-## 10. Mid-Project Review Acceptance Checks & Local Runtime
-
-### Python 3.11 Virtual Environment Setup (Required)
-Use **Python 3.11** (validated on `3.11.9`; avoid Python 3.13 where native dependencies may not be installed or compatible):
+- **Prerequisites:** Python `3.11` (`3.11.9` validated), Docker Desktop, Snowflake account (`ATMOSYNC_DB`).
 
 ```powershell
+Set-Location "D:\Infotach Internship\Project-1-AtmoSync"
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-> **Windows WDAC Note:** If Windows Application Control blocks native `.pyd` extensions (such as `pandas._libs.tslibs.period` or `sf_core_python`), run the streaming/analytics suite inside **WSL2 / Ubuntu Linux** with Python 3.11.
+---
 
-### Local Docker Services (Kafka & Superset)
-```powershell
-# Start local KRaft Kafka broker and auto-create topic 'container-sensor-data'
-docker compose -f docker-compose.kafka.yml up -d
+## 10. Environment Configuration
 
-# Start Apache Superset stack (PostgreSQL, Redis, Superset on port 8088)
-docker compose -f dashboard/docker-compose.yml up -d
-```
+1. Copy `.env.example` to `.env` and populate your Snowflake credentials (`SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_PASSWORD`, `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_DATABASE=ATMOSYNC_DB`, `SNOWFLAKE_SCHEMA=RAW`, `SNOWFLAKE_ROLE`) and Kafka settings (`KAFKA_BOOTSTRAP_SERVERS=localhost:9092`, `KAFKA_TOPIC_SENSOR_DATA=container-sensor-data`).
+2. Copy `dashboard/.env.example` to `dashboard/.env` and set `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `SUPERSET_SECRET_KEY`, and `SUPERSET_ADMIN_PASSWORD`.
+3. Copy `dbt_analytics/profiles.yml.example` to `dbt_analytics/profiles.yml` (uses `DBT_TARGET_SCHEMA`, defaulting to `ANALYTICS`).
 
-### Verification Commands
-```powershell
-# Offline & live-aware acceptance runner (reports PASS, FAIL, BLOCKED, NOT_RUN)
-python scripts/mid_review_readiness.py
-
-# Offline-only mode (skips Kafka/Snowflake/Superset live probes)
-python scripts/mid_review_readiness.py --offline
-
-# Live Kafka throughput & consumer lag benchmark (requires Kafka on localhost:9092)
-python scripts/benchmark_kafka_pipeline.py --messages 500 --batch-size 100
-```
-
-See [docs/mid_review_readiness.md](docs/mid_review_readiness.md) for the complete requirement-to-check mapping and [docs/development_reports/mid_review_branch_integration_2026-11-27.md](docs/development_reports/mid_review_branch_integration_2026-11-27.md) for the November 27 branch audit.
+> `.env`, `dashboard/.env`, `.venv/`, `dbt_analytics/profiles.yml`, and `dbt_analytics/.user.yml` are gitignored. Never commit credentials.
 
 ---
 
-## 11. Documentation Index
+## 11. Start the Project (Live Pipeline)
 
-- [Project Overview](docs/project_overview.md) — Scope, technology stack, and objectives.
-- [System Architecture](docs/system_architecture.md) — Pipeline components and data flow.
-- [Sensor Data Contract](docs/data_contract.md) — Schema v0.1 definitions, field types, and rules.
-- [Integration Guide](docs/integration_guide.md) — Module handoff interfaces and protocols.
-- [KPI Specification](docs/atmosync_kpi_specification.md) — Formulas and thresholds for thermal, humidity, vibration, and spoilage scores.
-- [Dashboard Blueprint](docs/atmosync_dashboard_blueprint.md) — Superset visualization layout, cards, and filtering rules.
-- [Dashboard Integration Guide](docs/dashboard_integration.md) — Containerized Apache Superset deployment and Snowflake connection.
-- [Data Quality Specification](docs/atmosync_data_quality_specification.md) — Telemetric quality dimensions, missing data handling, and IQR outlier monitoring.
-- [Team Responsibilities](docs/team_responsibilities.md) — Detailed ownership and roadmaps.
-- [Team Git Commit Policy](docs/team_commit_policy.md) — Mid/Final review commit day requirements.
-- [Team Onboarding Guide](docs/team_onboarding.md) — Local Windows environment setup and component execution.
-- [Branching & Workflow Guide](docs/branch_workflow.md) — Feature branches, testing, and PR guidelines.
-- [Component Status Tracker](docs/component_status.md) — Component progress and task breakdowns.
-- [Sensor Reading JSON Schema](shared/schemas/sensor_reading.schema.json) — Official Draft 2020-12 event specification.
+```powershell
+# 1. Start Docker services (Kafka + Superset)
+docker compose -f docker-compose.kafka.yml up -d
+docker compose -f dashboard\docker-compose.yml up -d
+
+# 2. Terminal 1 — Kafka-to-Snowflake Consumer
+.\.venv\Scripts\python.exe -m streaming.consumer.consumer
+
+# 3. Terminal 2 — Continuous IoT Sensor Simulator (5s interval)
+.\.venv\Scripts\python.exe -m sensor_simulator.simulator --interval 5.0
+
+# 4. Terminal 3 — Automated dbt Scheduler (60s interval, ANALYTICS schema)
+.\.venv\Scripts\python.exe scripts\run_dbt_scheduler.py --interval 60.0
+
+# 5. Terminal 4 (Optional) — Streamlit Data Quality Monitor
+.\.venv\Scripts\python.exe -m streamlit run dashboard/streamlit_app.py --server.port 8501
+```
+
+Stop processes gracefully with `Ctrl+C` in each terminal.
+
+---
+
+## 12. Run dbt Manually
+
+```powershell
+Set-Location "D:\Infotach Internship\Project-1-AtmoSync\dbt_analytics"
+..\.venv\Scripts\dbt.exe debug --profiles-dir .
+..\.venv\Scripts\dbt.exe seed --profiles-dir .
+..\.venv\Scripts\dbt.exe parse --profiles-dir . --no-partial-parse
+..\.venv\Scripts\dbt.exe compile --profiles-dir .
+..\.venv\Scripts\dbt.exe run --profiles-dir .
+..\.venv\Scripts\dbt.exe test --profiles-dir .
+```
+
+---
+
+## 13. Dual User Interfaces
+
+- **Primary Business Analytics Dashboard — Apache Superset:** <http://localhost:8088/superset/dashboard/1/>
+  Light-theme operational dashboard (`Dashboard ID=1`, `Published: True`, `30s` auto-refresh) with **5 datasets**, **12 charts/KPIs** across 5 sections (`A`–`E`), and **10 scoped native filters** (`Date Range`, `Container ID`, `Shipment ID`, `Commodity`, `Temperature Range`, `Humidity Range`, `Vibration Range`, `Quality Status`, `Risk Level`, `Spoilage Score`).
+- **Supporting Data Quality UI — Streamlit:** <http://localhost:8501/>
+  Lightweight monitor (`dashboard/streamlit_app.py`) for Superset YAML configuration validation and JSON data-quality report inspection with graceful fallback for missing/empty/malformed reports.
+
+---
+
+## 14. Spoilage, Route Feasibility & Simulated Arbitrage Methodology
+
+- **Spoilage Risk (`fct_spoilage_risk`):** Evaluates a rolling 6-reading window per `container_id` against commodity thermal thresholds (`Avocados: 8.0°C`, `Mangoes: 10.5°C`, `Bananas: 15.0°C`), humidity (`> 85%`), and vibration (`> 0.28g`), computing `spoilage_score`, `risk_level`, and heuristic `estimated_time_to_spoilage_hours` (from simulated baselines `72h`/`96h`/`120h`).
+- **Route Feasibility (`fct_route_market_options`):** Joins latest container status with `mock_market_routes` (`SIMULATED_REFERENCE_DATA`) and enforces a `4.0`-hour safety margin (`estimated_time_to_spoilage_hours > transit_hours + 4.0`). Infeasible routes cannot be recommended.
+- **Financial Estimation (`fct_arbitrage_opportunities`):** Computes simulated `expected_gross_revenue`, `estimated_transport_cost`, `estimated_net_revenue`, and `estimated_net_benefit` vs. baseline recoverable net revenue.
+
+---
+
+## 15. Alerting
+
+`shared/alerting/critical_alerts.py` implements `CriticalAlertManager` with `(container_id, timestamp)` duplicate suppression and `ConsoleAlertNotifier` (verified in unit tests and console mode), plus `SlackWebhookNotifier` (`ATMOSYNC_SLACK_WEBHOOK_URL`) and `EmailAlertNotifier` (`ATMOSYNC_SMTP_*`) which safely report `NOT_CONFIGURED` when credentials are absent.
+
+---
+
+## 16. Testing & Validation Results
+
+- **Python Regression Suite (`pytest`):** **177 passed, 0 failed** (`tests/test_critical_alerting.py`, `test_continuous_simulation.py`, `test_dbt_scheduler.py`, `test_kafka_producer.py`, `test_kafka_consumer.py`, `test_sensor_validator.py`, `test_snowflake_ingestion.py`, `test_snowflake_batch_ingestion.py`, `test_pipeline_e2e_integration.py`, `tests/integration/test_pipeline_smoke.py`, `dashboard/data_quality/` excluding `test_report_generator.py` due to Windows WDAC blocking `pandas._libs.tslibs.period`).
+- **dbt Suite:** `dbt seed` (`PASS=1`), `dbt parse`/`compile` (`exit 0`), `dbt run` (`PASS=5`), `dbt test` (**86 passed, 0 failed**).
+- **Superset API:** `12/12` charts and `10/10` filters verified via `/api/v1/chart/data` (`error=None`).
+- **Streamlit HTTP:** `http://localhost:8501/_stcore/health` (`200 ok`) and `http://localhost:8501/` (`200 OK`).
+
+---
+
+## 17. Team Responsibilities
+
+- **Roshan:** Project lead, architecture integration, Kafka consumer, JSON Schema validation, Snowflake RAW ingestion, automated dbt scheduler, alerting, and main release.
+- **Sam Roshan:** Continuous IoT sensor simulator physics and Kafka producer implementation.
+- **Nisha:** dbt staging/mart data engineering, spoilage risk modeling, and data-quality SQL tests.
+- **Navya:** Apache Superset dashboard specs, data-quality validation suite, and supporting Streamlit UI.
+
+---
+
+## 18. Known Limitations & Future Enhancements
+
+- **Limitations:** Market prices, shipment quantities, distances, and transit times are simulated (`SIMULATED_REFERENCE_DATA`); no live GPS feeds; shelf-life decay is heuristic rather than scientifically calibrated; Slack/Email delivery requires external credentials; performance benchmarks reflect the current small dataset (`93` rows, `< 10 KB`).
+- **Future Enhancements:** Live wholesale commodity price APIs, GPS/telematics route tracking, calibrated biological decay models, Superset Celery Alerts & Reports, and Snowflake `CLUSTER BY` once `RAW.SENSOR_READINGS` exceeds `1 GB`.
+
+---
+
+## 19. Mid-Review Demonstration & Documentation Index
+
+- **Mid-Review Report:** [reports/mid_review/atmosync_mid_review_report_2026-11-30.md](reports/mid_review/atmosync_mid_review_report_2026-11-30.md)
+- **Windows Setup & 5–7 Min Demo Script:** [reports/mid_review/windows_setup_and_demo_guide.md](reports/mid_review/windows_setup_and_demo_guide.md)
+- **Snowflake Performance Audit:** [reports/snowflake_performance_optimization_2026-11-30.md](reports/snowflake_performance_optimization_2026-11-30.md)
+- **Sensor Data Contract:** [docs/data_contract.md](docs/data_contract.md)
