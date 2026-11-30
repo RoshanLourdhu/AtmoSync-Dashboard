@@ -203,3 +203,40 @@ models:
                 values: [0, 1]
       - name: quality_issue_reasons
         description: "Semicolon-delimited list of detected quality issues and anomaly descriptions."
+
+  - name: fct_route_market_options
+    description: "Simulated route feasibility and financial arbitrage evaluation across all container x destination market pairs."
+    columns:
+      - name: container_id
+        tests:
+          - not_null
+      - name: destination_city
+        tests:
+          - not_null
+      - name: is_route_feasible
+        tests:
+          - not_null
+      - name: expected_gross_revenue
+        tests:
+          - not_null
+      - name: estimated_transport_cost
+        tests:
+          - not_null
+      - name: estimated_net_revenue
+        tests:
+          - not_null
+      - name: estimated_net_benefit
+        tests:
+          - not_null
+      - name: financial_opportunity_status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['INFEASIBLE_SPOILS_IN_TRANSIT', 'PROFITABLE_REROUTE', 'FEASIBLE_LOSS_MITIGATION', 'MAINTAIN_BASELINE']
+      - name: data_source_label
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['SIMULATED_REFERENCE_DATA']

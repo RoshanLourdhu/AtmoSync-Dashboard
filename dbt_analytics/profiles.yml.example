@@ -13,6 +13,6 @@ atmosync_profile:
       role: "{{ env_var('SNOWFLAKE_ROLE', 'ATMOSYNC_INGEST_ROLE') }}"
       database: "{{ env_var('SNOWFLAKE_DATABASE', 'ATMOSYNC_DB') }}"
       warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'ATMOSYNC_WH') }}"
-      schema: "{{ env_var('SNOWFLAKE_SCHEMA', 'ANALYTICS') }}"
+      schema: "{{ env_var('DBT_TARGET_SCHEMA', 'ANALYTICS') }}"
       threads: 4
       client_session_keep_alive: False

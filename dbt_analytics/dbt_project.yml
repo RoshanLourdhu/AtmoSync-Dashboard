@@ -24,3 +24,8 @@ models:
     marts:
       +materialized: table
       +schema: MARTS
+      +transient: true
+
+seeds:
+  atmosync_analytics:
+    +schema: MARTS
