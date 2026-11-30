@@ -1,0 +1,242 @@
+version: 2
+
+models:
+  - name: fct_spoilage_risk
+    description: "Container-level spoilage risk mart evaluating thermal, humidity, and vibration conditions against commodity thresholds."
+    columns:
+      - name: container_id
+        description: "Monitored container identifier."
+        tests:
+          - not_null
+      - name: shipment_id
+        description: "Monitored shipment identifier."
+        tests:
+          - not_null
+      - name: commodity
+        description: "Perishable commodity name."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Avocados', 'Mangoes', 'Bananas']
+      - name: temperature
+        description: "Recorded temperature in Celsius."
+        tests:
+          - not_null
+      - name: humidity
+        description: "Recorded relative humidity (0-100)."
+        tests:
+          - not_null
+      - name: vibration
+        description: "Recorded vibration acceleration magnitude."
+        tests:
+          - not_null
+      - name: temp_threshold_c
+        description: "Thermal limit threshold for the commodity."
+        tests:
+          - not_null
+      - name: temp_risk_flag
+        description: "Binary flag indicating thermal breach (1 = breach, 0 = normal)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: hum_risk_flag
+        description: "Binary flag indicating excess humidity (1 = >85%, 0 = normal)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: vib_risk_flag
+        description: "Binary flag indicating mechanical shock or vibration alert (1 = >0.28g, 0 = normal)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: spoilage_score
+        description: "Weighted composite spoilage risk score: 0.6 * temp + 0.3 * hum + 0.1 * vib."
+        tests:
+          - not_null
+      - name: risk_level
+        description: "Categorical risk classification: NORMAL, WARNING, CRITICAL."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['NORMAL', 'WARNING', 'CRITICAL']
+
+  - name: fct_arbitrage_opportunities
+    description: "Operational rerouting readiness mart identifying containers at elevated spoilage risk requiring route optimization."
+    columns:
+      - name: container_id
+        description: "Monitored container identifier."
+        tests:
+          - not_null
+          - unique
+      - name: shipment_id
+        description: "Monitored shipment identifier."
+        tests:
+          - not_null
+      - name: commodity
+        description: "Perishable commodity name."
+        tests:
+          - not_null
+      - name: risk_level
+        description: "Current risk classification of the container."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['NORMAL', 'WARNING', 'CRITICAL']
+      - name: is_reroute_candidate
+        description: "Boolean indicating whether the container is a candidate for rerouting."
+        tests:
+          - not_null
+      - name: logistics_action_recommendation
+        description: "Prescriptive operational action recommendation."
+        tests:
+          - not_null
+
+  - name: fct_sensor_data_quality
+    description: "Audit and data-quality profiling mart classifying raw sensor events into PASS, WARNING, or FAIL with granular anomaly flags and issue reasons."
+    columns:
+      - name: container_id
+        description: "Identifier of the container associated with the sensor reading."
+      - name: shipment_id
+        description: "Identifier of the associated shipment."
+      - name: commodity
+        description: "Commodity type reported in the reading payload."
+      - name: temperature
+        description: "Temperature in Celsius unpacked from payload."
+      - name: humidity
+        description: "Relative humidity percentage unpacked from payload."
+      - name: vibration
+        description: "Vibration acceleration magnitude in g unpacked from payload."
+      - name: recorded_at
+        description: "Timestamp when the sensor event was recorded."
+      - name: quality_status
+        description: "Overall data quality classification: PASS, WARNING, or FAIL."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['PASS', 'WARNING', 'FAIL']
+      - name: is_missing_required_fields
+        description: "Flag indicating missing mandatory contract fields."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: is_temperature_physically_impossible
+        description: "Flag indicating physically impossible temperature (< -50C or > 60C)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: is_temperature_operational_anomaly
+        description: "Flag indicating refrigeration departure outside [0C, 25C]."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: is_humidity_out_of_bounds
+        description: "Flag indicating humidity outside physical 0-100 range."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: is_humidity_near_saturation
+        description: "Flag indicating humidity approaching condensation limit (> 95%)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: is_vibration_negative
+        description: "Flag indicating negative vibration magnitude."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: is_vibration_shock_alert
+        description: "Flag indicating mechanical transit shock exceeding 0.50g."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: is_timestamp_missing
+        description: "Flag indicating missing event timestamp."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: is_timestamp_future
+        description: "Flag indicating timestamp clock drift > 5 minutes in future."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: is_duplicate_event
+        description: "Flag indicating duplicate event occurrence."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: is_unknown_commodity
+        description: "Flag indicating unrecognised commodity type."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: quality_issue_reasons
+        description: "Semicolon-delimited list of detected quality issues and anomaly descriptions."
+
+  - name: fct_route_market_options
+    description: "Simulated route feasibility and financial arbitrage evaluation across all container x destination market pairs."
+    columns:
+      - name: container_id
+        tests:
+          - not_null
+      - name: destination_city
+        tests:
+          - not_null
+      - name: is_route_feasible
+        tests:
+          - not_null
+      - name: expected_gross_revenue
+        tests:
+          - not_null
+      - name: estimated_transport_cost
+        tests:
+          - not_null
+      - name: estimated_net_revenue
+        tests:
+          - not_null
+      - name: estimated_net_benefit
+        tests:
+          - not_null
+      - name: financial_opportunity_status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['INFEASIBLE_SPOILS_IN_TRANSIT', 'PROFITABLE_REROUTE', 'FEASIBLE_LOSS_MITIGATION', 'MAINTAIN_BASELINE']
+      - name: data_source_label
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['SIMULATED_REFERENCE_DATA']
