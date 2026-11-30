@@ -40,6 +40,14 @@ Superset will be reachable at <http://localhost:8088>. Default admin credentials
 
 > **Note:** Before deploying to staging or production, generate a long random `SUPERSET_SECRET_KEY` and set strong unique passwords in `.env`.
 
+## Supporting Streamlit Data Quality Monitor
+Apache Superset (`http://localhost:8088`) is the primary BI and executive analytics dashboard for AtmoSync. The Streamlit app (`dashboard/streamlit_app.py`) is a supporting data-quality and configuration-validation monitor that runs `dashboard_config_validator.py` against `dashboards/datasets_and_charts.yaml` and inspects exported or sample data-quality JSON reports.
+
+```bash
+# From the repository root
+streamlit run dashboard/streamlit_app.py
+```
+
 ## Data Quality & Filter Validation Tests
 To run the automated data quality validator and dashboard filter tests:
 ```bash
