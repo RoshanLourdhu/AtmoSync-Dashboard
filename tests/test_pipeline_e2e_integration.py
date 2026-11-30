@@ -180,15 +180,17 @@ def test_end_to_end_pipeline_flow() -> None:
     # -------------------------------------------------------------
     # STAGE 4: Snowflake RAW Table Ingestion Contract
     # -------------------------------------------------------------
-    # Verify execute_many called on raw table
-    mock_cursor.executemany.assert_called_once()
-    sql_query, bind_rows = mock_cursor.executemany.call_args[0]
+    # Verify single atomic execute called on raw table
+    mock_cursor.execute.assert_called_once()
+    sql_query, flat_params = mock_cursor.execute.call_args[0]
     assert RAW_SENSOR_TABLE in sql_query
-    assert len(bind_rows) == len(raw_events)
+    assert "PARSE_JSON(" in sql_query
+    assert "FROM VALUES" in sql_query
+    assert len(flat_params) == len(raw_events) * 4
 
     # Inspect first row parameter bindings
     # Columns: EVENT_PAYLOAD, KAFKA_TOPIC, KAFKA_PARTITION, KAFKA_OFFSET
-    payload_json, topic, partition, offset = bind_rows[0]
+    payload_json, topic, partition, offset = flat_params[:4]
     assert topic == "container-sensor-data"
     unpacked_payload = json.loads(payload_json)
     assert unpacked_payload["container_id"] == raw_events[0]["container_id"]

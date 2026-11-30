@@ -642,18 +642,23 @@ class PipelineSmokeTest:
                 )
 
                 assert success is True, "insert_sensor_events failed"
-                assert mock_cursor.executemany.called, "executemany was not invoked on cursor"
-                call_args = mock_cursor.executemany.call_args
-                sql_query, params = call_args[0]
+                assert mock_cursor.execute.call_count == 1, "execute was not invoked once on cursor"
+                call_args = mock_cursor.execute.call_args
+                sql_query, flat_params = call_args[0]
                 assert "ATMOSYNC_DB.RAW.SENSOR_READINGS" in sql_query
+                assert "PARSE_JSON(" in sql_query
+                assert "FROM VALUES" in sql_query
+                assert len(flat_params) == 4, f"Expected 4 bound parameters, got {len(flat_params)}"
 
                 # Verify parameter payload bindings
-                bound_payload, bound_topic, bound_part, bound_offset = params[0]
+                bound_payload, bound_topic, bound_part, bound_offset = flat_params[:4]
                 unpacked_json = json.loads(bound_payload)
                 assert unpacked_json["container_id"] == self.traceable_container_id
                 assert bound_topic == "container-sensor-data"
                 assert bound_part == 0
                 assert bound_offset == 1042
+                assert mock_connection.commit.called, "transaction was not committed"
+                assert not mock_connection.rollback.called, "unexpected transaction rollback"
 
                 duration = round((time.perf_counter() - t0) * 1000, 2)
                 self.stages.append(
