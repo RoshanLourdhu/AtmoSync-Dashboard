@@ -310,3 +310,14 @@ Validation
 Current data: 5 PASS, 0 WARNING, 0 FAIL.
 
 WARNING classification is reserved for future non-critical validation rules.
+
+Data Quality Reconciliation
+
+- Compares the total records in "stg_commodity" with "fct_commodity_data_quality".
+- Verifies that PASS, WARNING, and FAIL counts add up to the total model records.
+- Uses a controlled fixture containing 5 records:
+  - PASS: 2
+  - WARNING: 1
+  - FAIL: 2
+- The reconciliation SQL test checks source-to-model count consistency and classification totals.
+- Validation: "assert_data_quality_reconciliation" passed successfully.
