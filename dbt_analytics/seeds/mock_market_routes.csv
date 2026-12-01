@@ -1,0 +1,13 @@
+commodity,origin_city,destination_city,is_baseline_destination,market_price_per_kg,shipment_quantity_kg,distance_km,transit_hours,transportation_cost_per_kg,market_data_timestamp,data_source_label
+Avocados,Hosur,Bengaluru,false,195.00,4500,45.0,2.5,3.50,2026-11-30T00:00:00Z,SIMULATED_REFERENCE_DATA
+Avocados,Hosur,Chennai,false,210.00,4500,310.0,7.0,8.50,2026-11-30T00:00:00Z,SIMULATED_REFERENCE_DATA
+Avocados,Hosur,Hyderabad,false,222.00,4500,610.0,13.5,14.00,2026-11-30T00:00:00Z,SIMULATED_REFERENCE_DATA
+Avocados,Hosur,Mumbai,true,240.00,4500,980.0,22.0,20.00,2026-11-30T00:00:00Z,SIMULATED_REFERENCE_DATA
+Mangoes,Hosur,Bengaluru,false,118.00,5500,45.0,2.5,3.00,2026-11-30T00:00:00Z,SIMULATED_REFERENCE_DATA
+Mangoes,Hosur,Chennai,false,126.00,5500,310.0,7.0,7.50,2026-11-30T00:00:00Z,SIMULATED_REFERENCE_DATA
+Mangoes,Hosur,Hyderabad,false,134.00,5500,610.0,13.5,12.50,2026-11-30T00:00:00Z,SIMULATED_REFERENCE_DATA
+Mangoes,Hosur,Mumbai,true,142.00,5500,980.0,22.0,18.00,2026-11-30T00:00:00Z,SIMULATED_REFERENCE_DATA
+Bananas,Hosur,Bengaluru,false,48.00,6000,45.0,2.5,2.50,2026-11-30T00:00:00Z,SIMULATED_REFERENCE_DATA
+Bananas,Hosur,Chennai,false,53.00,6000,310.0,7.0,6.00,2026-11-30T00:00:00Z,SIMULATED_REFERENCE_DATA
+Bananas,Hosur,Hyderabad,false,57.00,6000,610.0,13.5,10.50,2026-11-30T00:00:00Z,SIMULATED_REFERENCE_DATA
+Bananas,Hosur,Mumbai,true,62.00,6000,980.0,22.0,15.50,2026-11-30T00:00:00Z,SIMULATED_REFERENCE_DATA
