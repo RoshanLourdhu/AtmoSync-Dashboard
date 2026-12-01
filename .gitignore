@@ -1,39 +1,34 @@
-# Python bytecode
 __pycache__/
+*.db
+*.sqlite3
+dbt_staging_commodities.csv
+# Python bytecode
 *.pyc
-
 # Virtual environments
 .venv/
 venv/
-
 # Secrets and local environment files
 .env
 .env.*
 !.env.example
-
 # Logs
 *.log
-
 # Local datasets
 local_data/
 data/local/
 *.parquet
-
 # Generated outputs
 output/
 outputs/
 dist/
 build/
-
 # dbt generated artifacts
 dbt_analytics/target/
 dbt_analytics/dbt_packages/
 dbt_analytics/logs/
 dbt_analytics/.user.yml
-
 # Local Superset dashboard backup snapshots
 reports/superset_backups/
-
 # Temporary files
 tmp/
 temp/
