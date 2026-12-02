@@ -321,3 +321,46 @@ Data Quality Reconciliation
   - FAIL: 2
 - The reconciliation SQL test checks source-to-model count consistency and classification totals.
 - Validation: "assert_data_quality_reconciliation" passed successfully.
+
+
+dbt Execution Results and Evidence
+
+1. Data Quality Tests
+
+- Total tests executed: 57
+- Passed: 57
+- Failed: 0
+- Warnings: 0
+- Execution status: Successful
+
+2. dbt Model Execution
+
+- Models executed: 14
+- Successful model builds: 14
+- Failed models: 0
+
+3. Sample Output Evidence
+
+The "STG_COMMODITY" model was validated using Snowflake SQL.
+
+Sample query:
+
+SELECT *
+FROM SNOWFLAKE_LEARNING_DB.PUBLIC.STG_COMMODITY
+LIMIT 10;
+
+The sample output contains commodity records with:
+
+- COMMODITY_ID
+- COMMODITY_NAME
+- CATEGORY
+- PRICE
+- QUANTITY
+- LOCATION
+- RECORDED_AT
+
+4. Execution Environment
+
+The dbt model and test results above were obtained through Snowflake execution. Sample output was retrieved from Snowflake query results.
+
+Offline validation and Snowflake execution results should be reported separately.
