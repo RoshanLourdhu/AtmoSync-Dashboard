@@ -13,6 +13,7 @@ venv/
 
 # Logs
 *.log
+logs/
 
 # Local datasets
 local_data/
@@ -40,3 +41,7 @@ temp/
 *.tmp
 *.bak
 .pytest_cache/
+
+# Frontend dependencies & build artifacts
+frontend/node_modules/
+frontend/dist/

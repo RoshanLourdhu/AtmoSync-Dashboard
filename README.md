@@ -9,7 +9,7 @@ Release Branch: `main` | Integration Branch: `roshan`
 
 ## 1. Project Overview
 
-**AtmoSync** is an end-to-end IoT data engineering and business intelligence platform built to monitor refrigerated shipping containers transporting perishable agricultural commodities (`Avocados`, `Mangoes`, `Bananas`). It captures real-time micro-climate telemetry, validates event contracts, persists raw streams into Snowflake, transforms data with dbt into spoilage and rerouting marts, and presents operational and data-quality insights through **Apache Superset** and **Streamlit**.
+**AtmoSync** is an end-to-end cold-chain IoT data engineering and analytics platform built to monitor refrigerated shipping containers transporting perishable agricultural commodities (`Avocados`, `Mangoes`, `Bananas`). It captures simulated micro-climate telemetry via Apache Kafka, validates event contracts, persists raw streams into Snowflake, transforms data with dbt into spoilage and rerouting marts, serves a **FastAPI** + **React / Vite Command Centre** (with 3D `reefer-semi.glb` tracking and MapLibre/OSRM road routing), and integrates **Apache Superset** (`ID=1`) for deep BI analytics.
 
 ---
 
@@ -25,7 +25,7 @@ Temperature excursions, elevated relative humidity, and mechanical vibration dur
 2. **Contract & Data Quality Enforcement:** Validate every incoming event against a strict 7-field JSON Schema and isolate malformed payloads.
 3. **Spoilage Risk & Time-to-Spoilage Estimation:** Quantify cumulative thermal/humidity/vibration stress and estimate remaining shelf life in hours.
 4. **Route Feasibility & Arbitrage Intelligence:** Compare estimated time-to-spoilage against candidate destination transit durations and simulated market net revenues.
-5. **Dual-UI Observability:** Deliver executive cold-chain analytics in **Apache Superset** and supporting data-quality/config validation in **Streamlit**.
+5. **Multi-Interface Observability:** Deliver an 8-page **React + Vite Command Centre** (backed by **FastAPI**) with 3D shipment tracking and integrated Data Quality validation, alongside executive cold-chain BI in **Apache Superset**.
 
 ---
 
@@ -38,8 +38,10 @@ Temperature excursions, elevated relative humidity, and mechanical vibration dur
 - **dbt Analytics (`ANALYTICS_STAGING`, `ANALYTICS_MARTS`):** Staging deduplication, 11-flag data quality profiling, incremental spoilage-risk modeling, route feasibility matrix, and rerouting recommendations.
 - **Automated dbt Scheduler:** Non-overlapping Python scheduler (`scripts/run_dbt_scheduler.py`) targeting `ANALYTICS`.
 - **Critical Container Alerting:** Deduplicated alert manager (`shared/alerting/critical_alerts.py`) supporting Console, Slack webhook, and SMTP email interfaces.
-- **Apache Superset Dashboard (`ID=1`):** Light-theme UI with 5 datasets, 12 charts/KPIs, 10 scoped native filters, and 30-second auto-refresh.
-- **Streamlit Data Quality Monitor:** Supporting UI (`dashboard/streamlit_app.py`) for YAML config validation and JSON quality report inspection.
+- **FastAPI Backend (`backend/`):** Read-only REST API (`http://127.0.0.1:8000`) with thread-local Snowflake connection reuse, OSRM road-geometry caching, and real-time pipeline health telemetry.
+- **React + Vite Command Centre (`frontend/`):** 8-page operational UI (`http://127.0.0.1:5173/`) featuring Overview, 3D Shipment Tracking (`reefer-semi.glb` via React Three Fiber + MapLibre GL JS + OSRM road routes), Sensor Monitoring, Spoilage Intelligence, Route Intelligence, Data Quality, System Operations, and Superset Analytics.
+- **Apache Superset Dashboard (`ID=1`):** Light-theme UI (`http://localhost:8088/superset/dashboard/1/`) with 5 datasets, 12 charts/KPIs, 10 scoped native filters, and 30-second auto-refresh.
+- **Linux Docker Runtime (`docker-compose.linux.yml`):** Containerized Python pipeline, dbt scheduler, FastAPI, and Vite frontend (`scripts/start_atmosync_linux.ps1`), avoiding Windows Smart App Control host blocks on unsigned native binaries.
 
 ---
 
@@ -54,22 +56,24 @@ flowchart LR
     SFRAW --> DBT["dbt Analytics + Scheduler<br/>(scripts/run_dbt_scheduler.py)"]
     DBT --> STG["ANALYTICS_STAGING<br/>(STG_SENSOR_READINGS view)"]
     DBT --> MARTS["ANALYTICS_MARTS<br/>(DQ, Spoilage, Routes, Arbitrage)"]
+    MARTS --> API["FastAPI Backend<br/>(backend/app/main.py, :8000)"]
+    API --> REACT["React + Vite Command Centre<br/>(8 Pages + 3D GLB/MapLibre, :5173)"]
     STG --> SUP["Apache Superset<br/>http://localhost:8088/superset/dashboard/1/"]
     MARTS --> SUP
     MARTS --> ALERT["Critical Alert Manager<br/>(shared/alerting/critical_alerts.py)"]
-    CFG["YAML & JSON Quality Reports"] --> ST["Streamlit Data Quality UI<br/>http://localhost:8501/"]
 ```
 
 ---
 
 ## 6. Technology Stack
 
-- **Language & Runtime:** Python `3.11.9`
+- **Language & Runtime:** Python `3.11` (Linux Docker `3.11.18`), Node.js `22` (Linux Docker)
 - **Streaming:** Apache Kafka `3.7.1` (Docker KRaft), `confluent-kafka`
 - **Data Warehouse:** Snowflake (`ATMOSYNC_DB`), `snowflake-connector-python`
-- **Transformations & Testing:** `dbt-core` `1.13.0-b1`, `dbt-snowflake` `1.12.5`
-- **BI & Monitoring UIs:** Apache Superset `6.1.0` (PostgreSQL `13`, Redis `6`), Streamlit `1.67.0`
-- **Testing & Quality:** `pytest`, `jsonschema`, `PyYAML`, GitHub Actions CI
+- **Transformations & Testing:** `dbt-core` `1.13.0-b1`, `dbt-snowflake` `1.12.6`
+- **Backend & Frontend:** FastAPI, Uvicorn, React, TypeScript, Vite `5.4`, Three.js / React Three Fiber (`reefer-semi.glb`, CC BY 4.0), MapLibre GL JS, OSRM (OpenStreetMap road geometry)
+- **BI & Monitoring UIs:** Apache Superset `6.1.0` (PostgreSQL `13`, Redis `6`), integrated Data Quality UI, and legacy Streamlit monitor (`dashboard/streamlit_app.py`)
+- **Testing & Quality:** `pytest`, `node tests/navigation.test.mjs`, `tsc`, `vite build`, `dbt test`, `jsonschema`, `PyYAML`, GitHub Actions CI
 
 ---
 
@@ -163,27 +167,25 @@ python -m pip install -r requirements.txt
 
 ---
 
-## 11. Start the Project (Live Pipeline)
+## 11. Start the Project (Recommended: Linux Docker Runtime)
+
+On Windows systems where Smart App Control (SAC) blocks unsigned native binaries (`dbt.exe`, `sf_core_python`, `cimpl`, `rollup`), run the full stack via the Linux Docker launcher:
 
 ```powershell
-# 1. Start Docker services (Kafka + Superset)
-docker compose -f docker-compose.kafka.yml up -d
-docker compose -f dashboard\docker-compose.yml up -d
-
-# 2. Terminal 1 — Kafka-to-Snowflake Consumer
-.\.venv\Scripts\python.exe -m streaming.consumer.consumer
-
-# 3. Terminal 2 — Continuous IoT Sensor Simulator (5s interval)
-.\.venv\Scripts\python.exe -m sensor_simulator.simulator --interval 5.0
-
-# 4. Terminal 3 — Automated dbt Scheduler (60s interval, ANALYTICS schema)
-.\.venv\Scripts\python.exe scripts\run_dbt_scheduler.py --interval 60.0
-
-# 5. Terminal 4 (Optional) — Streamlit Data Quality Monitor
-.\.venv\Scripts\python.exe -m streamlit run dashboard/streamlit_app.py --server.port 8501
+Set-Location "D:\Infotach Internship\Project-1-AtmoSync"
+.\scripts\start_atmosync_linux.ps1
 ```
 
-Stop processes gracefully with `Ctrl+C` in each terminal.
+This starts Kafka (`atmosync-kafka`), Superset (`dashboard-superset-1`), and the Linux application containers (`atmosync-simulator`, `atmosync-consumer`, `atmosync-dbt-scheduler`, `atmosync-fastapi`, `atmosync-frontend`):
+- **React Command Centre:** <http://127.0.0.1:5173/>
+- **FastAPI Docs:** <http://127.0.0.1:8000/docs>
+- **Apache Superset:** <http://localhost:8088/superset/dashboard/1/>
+
+To stop the application containers (preserving Kafka, Superset, and all volumes):
+
+```powershell
+.\scripts\stop_atmosync_linux.ps1
+```
 
 ---
 
@@ -224,12 +226,20 @@ Set-Location "D:\Infotach Internship\Project-1-AtmoSync\dbt_analytics"
 
 ---
 
-## 16. Testing & Validation Results
+## 16. Testing & Validation Results (Linux Docker Runtime)
 
-- **Python Regression Suite (`pytest`):** **177 passed, 0 failed** (`tests/test_critical_alerting.py`, `test_continuous_simulation.py`, `test_dbt_scheduler.py`, `test_kafka_producer.py`, `test_kafka_consumer.py`, `test_sensor_validator.py`, `test_snowflake_ingestion.py`, `test_snowflake_batch_ingestion.py`, `test_pipeline_e2e_integration.py`, `tests/integration/test_pipeline_smoke.py`, `dashboard/data_quality/` excluding `test_report_generator.py` due to Windows WDAC blocking `pandas._libs.tslibs.period`).
-- **dbt Suite:** `dbt seed` (`PASS=1`), `dbt parse`/`compile` (`exit 0`), `dbt run` (`PASS=5`), `dbt test` (**86 passed, 0 failed**).
-- **Superset API:** `12/12` charts and `10/10` filters verified via `/api/v1/chart/data` (`error=None`).
-- **Streamlit HTTP:** `http://localhost:8501/_stcore/health` (`200 ok`) and `http://localhost:8501/` (`200 OK`).
+- **Python Regression Suite (`pytest` inside `atmosync-fastapi`):** **99 passed, 0 failed** (`tests/test_routing_provider.py`, `test_backend_api.py`, `test_kafka_producer.py`, `test_kafka_consumer.py`, `test_snowflake_ingestion.py`, `test_snowflake_batch_ingestion.py`).
+- **Frontend (`atmosync-frontend`):** `node tests/navigation.test.mjs` (`FRONTEND_NAVIGATION_TESTS_PASSED`), `npx tsc --noEmit` (exit `0`), `npm run build` (`3129 modules transformed`).
+- **dbt Suite (`atmosync-dbt-scheduler`):** `dbt parse`, `dbt compile`, `dbt run` (`PASS=5`), `dbt test` (**86 passed, 0 failed**).
+- **Superset API:** `/api/superset/health` (`LIVE`, `dashboard_reachable: true`, `auth_required: true`).
+
+Run checks manually inside the Linux containers:
+
+```powershell
+docker exec atmosync-fastapi pytest tests/test_routing_provider.py tests/test_backend_api.py tests/test_kafka_producer.py tests/test_kafka_consumer.py tests/test_snowflake_ingestion.py tests/test_snowflake_batch_ingestion.py -v
+docker exec atmosync-frontend sh -c "node tests/navigation.test.mjs && npx tsc --noEmit && npm run build"
+docker exec atmosync-dbt-scheduler sh -c "cd /app/dbt_analytics && dbt parse --profiles-dir . && dbt compile --profiles-dir . && dbt run --profiles-dir . && dbt test --profiles-dir ."
+```
 
 ---
 
@@ -244,8 +254,8 @@ Set-Location "D:\Infotach Internship\Project-1-AtmoSync\dbt_analytics"
 
 ## 18. Known Limitations & Future Enhancements
 
-- **Limitations:** Market prices, shipment quantities, distances, and transit times are simulated (`SIMULATED_REFERENCE_DATA`); no live GPS feeds; shelf-life decay is heuristic rather than scientifically calibrated; Slack/Email delivery requires external credentials; performance benchmarks reflect the current small dataset (`93` rows, `< 10 KB`).
-- **Future Enhancements:** Live wholesale commodity price APIs, GPS/telematics route tracking, calibrated biological decay models, Superset Celery Alerts & Reports, and Snowflake `CLUSTER BY` once `RAW.SENSOR_READINGS` exceeds `1 GB`.
+- **Limitations:** Telemetry is simulated by `sensor_simulator`; market prices, shipment quantities, distances, traffic delays, fuel/toll costs, and route journeys are simulated (`SIMULATED_REFERENCE_DATA` / OSRM demo road geometry) with **no live GPS** or live external commodity price feeds; shelf-life decay is a heuristic model rather than a scientifically calibrated biological model; Slack/Email delivery requires external credentials; this is an internship demonstration system rather than a production-hardened deployment; on Windows hosts with Smart App Control enabled, native binaries must execute inside the Linux Docker runtime.
+- **Future Enhancements:** Live wholesale commodity price APIs, real GPS/telematics route tracking, calibrated biological decay models, self-hosted OSRM routing, Superset Celery Alerts & Reports, and Snowflake `CLUSTER BY` once `RAW.SENSOR_READINGS` exceeds `1 GB`.
 
 ---
 
