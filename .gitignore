@@ -45,3 +45,9 @@ temp/
 # Frontend dependencies & build artifacts
 frontend/node_modules/
 frontend/dist/
+
+# Private keys and local key-pair artifacts
+*.pem
+*.p8
+*.key
+keys/

@@ -9,7 +9,9 @@ atmosync_profile:
       type: snowflake
       account: "{{ env_var('SNOWFLAKE_ACCOUNT', 'ci_dummy_account') }}"
       user: "{{ env_var('SNOWFLAKE_USER', 'ci_dummy_user') }}"
-      password: "{{ env_var('SNOWFLAKE_PASSWORD', 'ci_dummy_password') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD', '') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH', '') }}"
+      private_key_passphrase: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PASSPHRASE', '') }}"
       role: "{{ env_var('SNOWFLAKE_ROLE', 'ATMOSYNC_INGEST_ROLE') }}"
       database: "{{ env_var('SNOWFLAKE_DATABASE', 'ATMOSYNC_DB') }}"
       warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'ATMOSYNC_WH') }}"
