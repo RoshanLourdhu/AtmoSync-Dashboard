@@ -5,3 +5,4 @@ python-dotenv>=1.0.0
 snowflake-connector-python>=3.5.0
 httpx>=0.27.0
 PyYAML>=6.0.0
+jsonschema>=4.20.0

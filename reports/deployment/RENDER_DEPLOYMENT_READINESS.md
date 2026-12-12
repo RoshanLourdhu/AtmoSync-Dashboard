@@ -293,4 +293,19 @@ All Phase 2 changes across `backend/requirements.txt`, `backend/app/core/config.
 ### 5. Final Verdict
 **READY FOR DEPLOYMENT** *(pending your approval to commit and push the Phase 2 changes to `origin/main` so Render can build from the updated repository).*
 
+---
+
+## 15. Post-Deploy Hotfix: Missing `jsonschema` Dependency
+
+- **Symptom Observed on Render (`GET /api/health`):**
+  `"Snowflake connector unavailable in this runtime environment: No module named 'jsonschema'"`
+- **Root Cause:**
+  1. `backend/app/repositories/snowflake_repo.py` imports `from snowflake.connection import SnowflakeConnectionError, get_snowflake_connection`.
+  2. Importing `snowflake.connection` executes `snowflake/__init__.py`, which imports `snowflake.ingestion`.
+  3. `snowflake/ingestion.py` imports `shared.validation.sensor_validator`, which requires `jsonschema`.
+- **Fix Applied (`backend/requirements.txt`):**
+  - Added `jsonschema>=4.20.0` (matching root `requirements.txt`) to `backend/requirements.txt`.
+  - Audited all transitive third-party imports across `backend/`, `snowflake/`, `shared/`, and `dashboard/data_quality/` (`fastapi`, `uvicorn`, `pydantic`, `python-dotenv`, `snowflake-connector-python`, `httpx`, `PyYAML`, `jsonschema`) — no other dependencies are missing.
+
+
 
