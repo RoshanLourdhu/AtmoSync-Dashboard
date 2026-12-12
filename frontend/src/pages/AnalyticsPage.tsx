@@ -3,7 +3,11 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { SupersetHealthResponse } from "../types/api";
 
-const SUPERSET_URL = "http://localhost:8088/superset/dashboard/1/";
+const CONFIGURED_SUPERSET_URL = (import.meta.env.VITE_SUPERSET_URL ?? "").trim();
+
+function isLocalhostUrl(url: string): boolean {
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(url);
+}
 
 export function AnalyticsPage() {
   const [status, setStatus] = useState<SupersetHealthResponse | null>(null);
@@ -33,14 +37,25 @@ export function AnalyticsPage() {
   }, []);
 
   const isReachable = status?.status === "LIVE" && status.dashboard_reachable;
-  const targetUrl = status?.url || SUPERSET_URL;
+  const backendSupersetUrl =
+    status?.url && (!isLocalhostUrl(status.url) || import.meta.env.DEV)
+      ? status.url
+      : "";
+  const targetUrl = CONFIGURED_SUPERSET_URL || backendSupersetUrl;
+  const isConfigured = Boolean(targetUrl);
 
   const handleLaunchSuperset = () => {
     setLaunchFeedback(null);
+    if (!isConfigured) {
+      setLaunchFeedback(
+        "Apache Superset is not configured for this environment (VITE_SUPERSET_URL is unset)."
+      );
+      return;
+    }
     if (!isReachable) {
       setLaunchFeedback(
         status?.detail ||
-          "Apache Superset is currently unreachable on http://localhost:8088. Start the AtmoSync stack and retry."
+          "Apache Superset is currently unreachable. Verify the Superset service is running and retry."
       );
       return;
     }
@@ -79,14 +94,20 @@ export function AnalyticsPage() {
             >
               Launch Superset Dashboard <ExternalLink className="h-4 w-4" />
             </button>
-            <a
-              href={targetUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[11px] text-cyan-300 hover:underline"
-            >
-              Direct link: {targetUrl}
-            </a>
+            {isConfigured ? (
+              <a
+                href={targetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] text-cyan-300 hover:underline"
+              >
+                Direct link: {targetUrl}
+              </a>
+            ) : (
+              <span className="text-[11px] text-slate-400">
+                Superset URL not configured
+              </span>
+            )}
           </div>
         </div>
 
@@ -108,7 +129,9 @@ export function AnalyticsPage() {
               <>
                 <AlertCircle className="h-4 w-4 text-amber-400" />
                 <span className="text-amber-300">
-                  {checkError || status?.detail || "Superset is currently unreachable on :8088."}
+                  {!isConfigured
+                    ? "Apache Superset is not configured for this deployment (optional local BI service)."
+                    : checkError || status?.detail || "Superset is currently unreachable."}
                 </span>
               </>
             )}
@@ -132,7 +155,9 @@ export function AnalyticsPage() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="rounded-xl border border-[#1E3252] bg-[#111F36] p-5">
           <h3 className="text-sm font-semibold text-white">Superset Dashboard ID 1</h3>
-          <p className="mt-1 text-xs text-slate-400">{targetUrl}</p>
+          <p className="mt-1 text-xs text-slate-400">
+            {isConfigured ? targetUrl : "Not configured (optional local BI deployment)"}
+          </p>
           <ul className="mt-3 space-y-1.5 text-xs text-slate-300">
             <li>• Temperature, Humidity &amp; Vibration monitoring</li>
             <li>• Spoilage Risk &amp; Sensor Data Quality donuts</li>

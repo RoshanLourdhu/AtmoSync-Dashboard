@@ -13,8 +13,16 @@ import type {
   SupersetHealthResponse,
 } from "../types/api";
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "")
+  .trim()
+  .replace(/\/+$/, "");
+
+function buildApiUrl(path: string): string {
+  return API_BASE_URL ? `${API_BASE_URL}${path}` : path;
+}
+
 async function fetchJson<T>(path: string): Promise<T> {
-  const res = await fetch(path);
+  const res = await fetch(buildApiUrl(path));
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.detail || `Request failed (${res.status})`);
@@ -48,6 +56,11 @@ async function withPreviewFallback<T>(
     const data = await loader();
     return { data, isPreview: false };
   } catch (err) {
+    if (!import.meta.env.DEV) {
+      throw err instanceof Error
+        ? err
+        : new Error("Backend / Snowflake unavailable");
+    }
     const reason =
       err instanceof Error
         ? err.message

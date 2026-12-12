@@ -2,13 +2,32 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 load_dotenv(PROJECT_ROOT / ".env", override=False)
+
+DEFAULT_CORS_ORIGINS: tuple[str, ...] = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+)
+
+
+def _parse_cors_origins() -> tuple[str, ...]:
+    """Parse comma-separated CORS_ORIGINS, rejecting wildcards when credentials are enabled."""
+    raw = os.getenv("CORS_ORIGINS", "").strip()
+    if not raw:
+        return DEFAULT_CORS_ORIGINS
+    origins = tuple(
+        origin.strip().rstrip("/")
+        for origin in raw.split(",")
+        if origin.strip() and origin.strip() != "*"
+    )
+    return origins or DEFAULT_CORS_ORIGINS
 
 
 @dataclass(frozen=True)
@@ -24,11 +43,7 @@ class Settings:
         "SUPERSET_DASHBOARD_URL", "http://localhost:8088/superset/dashboard/1/"
     )
     streamlit_url: str = os.getenv("STREAMLIT_UI_URL", "http://localhost:8501/")
-    cors_origins: tuple[str, ...] = (
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:4173",
-    )
+    cors_origins: tuple[str, ...] = field(default_factory=_parse_cors_origins)
 
 
 settings = Settings()

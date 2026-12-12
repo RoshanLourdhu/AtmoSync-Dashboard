@@ -9,14 +9,29 @@ export function LoadingState({ label = "Loading cold-chain telemetry..." }: { la
   );
 }
 
-export function ErrorState({ message }: { message: string }) {
+export function ErrorState({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void;
+}) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-rose-500/40 bg-rose-950/30 p-5 text-rose-200">
-      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
-      <div>
-        <div className="text-sm font-semibold">Data Service Unavailable</div>
-        <div className="mt-1 text-xs text-rose-200/80">{message}</div>
+    <div className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-rose-500/40 bg-rose-950/30 p-5 text-rose-200">
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
+        <div>
+          <div className="text-sm font-semibold">Data Service Unavailable</div>
+          <div className="mt-1 text-xs text-rose-200/80">{message}</div>
+        </div>
       </div>
+      <button
+        type="button"
+        onClick={() => (onRetry ? onRetry() : window.location.reload())}
+        className="rounded-lg border border-rose-400/40 bg-rose-900/40 px-3 py-1.5 text-xs font-semibold text-rose-100 transition hover:bg-rose-900/70"
+      >
+        Retry
+      </button>
     </div>
   );
 }
