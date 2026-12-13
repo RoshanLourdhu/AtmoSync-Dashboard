@@ -32,13 +32,21 @@ def _load_private_key_bytes(
     """Load an encrypted or unencrypted PEM private key into unencrypted PKCS#8 DER bytes."""
     pem_bytes: bytes
     if private_key_pem and private_key_pem.strip():
-        normalized = private_key_pem.strip().replace("\\n", "\n")
+        normalized = (
+            private_key_pem.strip()
+            .strip('"')
+            .strip("'")
+            .replace("\\r\\n", "\n")
+            .replace("\r\n", "\n")
+            .replace("\\n", "\n")
+        )
         pem_bytes = normalized.encode("utf-8")
     elif private_key_path and private_key_path.strip():
         key_file = Path(private_key_path.strip()).expanduser()
         if not key_file.is_file():
             raise SnowflakeConnectionError(
-                f"Snowflake private key file not found: {key_file}"
+                f"Snowflake private key file not found: {key_file} "
+                "(set SNOWFLAKE_PRIVATE_KEY for inline PEM auth in cloud environments)"
             )
         try:
             pem_bytes = key_file.read_bytes()
@@ -138,11 +146,16 @@ def get_snowflake_config(overrides: dict[str, Any] | None = None) -> dict[str, A
 
     if config.get("private_key"):
         config.pop("password", None)
-    elif (private_key_pem and private_key_pem.strip()) or (
-        private_key_path and private_key_path.strip()
-    ):
+    elif private_key_pem and private_key_pem.strip():
         config["private_key"] = _load_private_key_bytes(
             private_key_pem=private_key_pem,
+            private_key_path=None,
+            passphrase=private_key_passphrase,
+        )
+        config.pop("password", None)
+    elif private_key_path and private_key_path.strip():
+        config["private_key"] = _load_private_key_bytes(
+            private_key_pem=None,
             private_key_path=private_key_path,
             passphrase=private_key_passphrase,
         )

@@ -149,3 +149,33 @@ def test_get_snowflake_connection_passes_private_key_bytes(
     assert "password" not in kwargs
     assert kwargs["user"] == "ATMOSYNC_SVC_USER"
     assert kwargs["role"] == "ATMOSYNC_INGEST_ROLE"
+
+
+def test_inline_private_key_takes_priority_over_nonexistent_file_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_base_snowflake_env(monkeypatch)
+    passphrase = "priority-test-passphrase"
+    pem = _generate_pkcs8_pem(passphrase=passphrase)
+    escaped_pem = pem.strip().replace("\n", "\\n")
+    monkeypatch.setenv("SNOWFLAKE_PRIVATE_KEY", f'"{escaped_pem}"')
+    monkeypatch.setenv("SNOWFLAKE_PRIVATE_KEY_PATH", "keys/nonexistent_render_key.p8")
+    monkeypatch.setenv("SNOWFLAKE_PRIVATE_KEY_PASSPHRASE", passphrase)
+
+    cfg = get_snowflake_config()
+    assert isinstance(cfg["private_key"], bytes)
+    assert "password" not in cfg
+
+
+def test_empty_inline_key_falls_back_to_file_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _set_base_snowflake_env(monkeypatch)
+    key_file = tmp_path / "fallback_key.p8"
+    key_file.write_text(_generate_pkcs8_pem(), encoding="utf-8")
+    monkeypatch.setenv("SNOWFLAKE_PRIVATE_KEY", "   ")
+    monkeypatch.setenv("SNOWFLAKE_PRIVATE_KEY_PATH", str(key_file))
+
+    cfg = get_snowflake_config()
+    assert isinstance(cfg["private_key"], bytes)
+    assert "password" not in cfg

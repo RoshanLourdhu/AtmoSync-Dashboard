@@ -1,0 +1,18 @@
+name = "atmosync-telemetry-worker"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[triggers]
+crons = ["*/30 * * * *"]
+
+[vars]
+SNOWFLAKE_ACCOUNT = "SJ37226.ap-southeast-7.aws"
+SNOWFLAKE_USER = "ATMOSYNC_SVC_USER"
+SNOWFLAKE_WAREHOUSE = "ATMOSYNC_WH"
+SNOWFLAKE_DATABASE = "ATMOSYNC_DB"
+SNOWFLAKE_SCHEMA = "RAW"
+SNOWFLAKE_ROLE = "ATMOSYNC_INGEST_ROLE"
+
+# Required Cloudflare Encrypted Secrets (set via `wrangler secret put`, NEVER commit):
+#   SNOWFLAKE_PRIVATE_KEY      -> Unencrypted PKCS#8 PEM or Base64 DER private key
+#   SNOWFLAKE_PUBLIC_KEY_FP    -> SHA256:<base64_sha256_of_spki_der> (from DESC USER ATMOSYNC_SVC_USER)

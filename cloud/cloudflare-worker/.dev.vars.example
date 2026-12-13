@@ -1,0 +1,4 @@
+# Copy to .dev.vars for local `wrangler dev` testing only (gitignored).
+# NEVER commit real private keys.
+SNOWFLAKE_PRIVATE_KEY=
+SNOWFLAKE_PUBLIC_KEY_FP=SHA256:your_public_key_fingerprint_base64

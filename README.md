@@ -3,7 +3,9 @@
 > **Real-time cold-chain container telemetry, data quality monitoring, heuristic spoilage risk estimation, 3D shipment simulation, and simulated market rerouting intelligence for perishable agricultural cargo.**
 
 Repository: [RoshanLourdhu/AtmoSync-Dashboard](https://github.com/RoshanLourdhu/AtmoSync-Dashboard)  
-Branch: `main`
+Branch: `main`  
+Live Public Dashboard: [https://atmosync-dashboard-1.onrender.com](https://atmosync-dashboard-1.onrender.com)  
+Public FastAPI Backend: [https://atmosync-dashboard.onrender.com/api/health](https://atmosync-dashboard.onrender.com/api/health)
 
 ![AtmoSync Overview Dashboard](docs/images/overview-dashboard.png)
 *AtmoSync Overview Command Centre displaying live Snowflake telemetry KPIs, monitored container fleet (`C001` Avocados, `C002` Mangoes, `C003` Bananas), active warning/critical alerts, and an explicit simulated-reference-data notice.*
