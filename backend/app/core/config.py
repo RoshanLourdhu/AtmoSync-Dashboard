@@ -11,6 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 load_dotenv(PROJECT_ROOT / ".env", override=False)
 
 DEFAULT_CORS_ORIGINS: tuple[str, ...] = (
+    "https://atmosync-dashboard-1.onrender.com",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:4173",

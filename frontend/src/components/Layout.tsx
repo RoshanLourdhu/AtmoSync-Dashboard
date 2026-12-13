@@ -103,7 +103,9 @@ export function Layout({ children }: { children: ReactNode }) {
                 ? "Checking Status..."
                 : pipeline
                 ? `Pipeline: ${pipeline.overall_status}`
-                : "PREVIEW MODE"}
+                : import.meta.env.DEV
+                ? "PREVIEW MODE"
+                : "Backend Unavailable"}
             </span>
             <button
               type="button"

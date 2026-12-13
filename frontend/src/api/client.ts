@@ -13,9 +13,27 @@ import type {
   SupersetHealthResponse,
 } from "../types/api";
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "")
-  .trim()
-  .replace(/\/+$/, "");
+const DEFAULT_PROD_API_BASE_URL = "https://atmosync-dashboard.onrender.com";
+
+function resolveApiBaseUrl(): string {
+  const configured = (
+    import.meta.env.VITE_API_BASE_URL ??
+    import.meta.env.VITE_API_URL ??
+    ""
+  )
+    .trim()
+    .replace(/\/+$/, "");
+
+  if (import.meta.env.DEV) {
+    return configured;
+  }
+  if (!configured || /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(configured)) {
+    return DEFAULT_PROD_API_BASE_URL;
+  }
+  return configured;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 function buildApiUrl(path: string): string {
   return API_BASE_URL ? `${API_BASE_URL}${path}` : path;
