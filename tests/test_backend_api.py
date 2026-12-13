@@ -290,3 +290,31 @@ def test_snowflake_repo_reuses_thread_connection_and_retries_stale_session(monke
     assert repo._query("SELECT 3 AS VAL") == [{"val": 42}]
     assert connect_calls == 2
     sr.SnowflakeRepository._discard_thread_connection()
+
+
+def test_cors_allows_render_frontend_even_when_env_adds_other_origins(monkeypatch) -> None:
+    import importlib
+    import backend.app.core.config as cfg
+    import backend.app.main as main_mod
+
+    monkeypatch.setenv("CORS_ORIGINS", "https://custom.example.com, *")
+    importlib.reload(cfg)
+    importlib.reload(main_mod)
+    test_app = main_mod.create_app()
+    test_app.dependency_overrides[get_service] = lambda: CommandCentreService(repo=_FakeRepo())
+    client = TestClient(test_app)
+
+    origin = "https://atmosync-dashboard-1.onrender.com"
+    opt = client.options(
+        "/api/overview",
+        headers={"Origin": origin, "Access-Control-Request-Method": "GET"},
+    )
+    assert opt.status_code == 200
+    assert opt.headers.get("access-control-allow-origin") == origin
+
+    get_resp = client.get("/api/overview", headers={"Origin": origin})
+    assert get_resp.status_code == 200
+    assert get_resp.headers.get("access-control-allow-origin") == origin
+
+    evil = client.get("/api/overview", headers={"Origin": "https://evil.example.com"})
+    assert evil.headers.get("access-control-allow-origin") is None

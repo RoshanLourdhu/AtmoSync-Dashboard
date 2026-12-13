@@ -19,16 +19,16 @@ DEFAULT_CORS_ORIGINS: tuple[str, ...] = (
 
 
 def _parse_cors_origins() -> tuple[str, ...]:
-    """Parse comma-separated CORS_ORIGINS, rejecting wildcards when credentials are enabled."""
+    """Parse comma-separated CORS_ORIGINS, preserving default origins and rejecting wildcards."""
     raw = os.getenv("CORS_ORIGINS", "").strip()
     if not raw:
         return DEFAULT_CORS_ORIGINS
-    origins = tuple(
+    extra = [
         origin.strip().rstrip("/")
         for origin in raw.split(",")
         if origin.strip() and origin.strip() != "*"
-    )
-    return origins or DEFAULT_CORS_ORIGINS
+    ]
+    return tuple(dict.fromkeys((*DEFAULT_CORS_ORIGINS, *extra)))
 
 
 @dataclass(frozen=True)
