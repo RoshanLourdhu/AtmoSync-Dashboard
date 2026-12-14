@@ -1,4 +1,4 @@
-# AtmoSync Dashboard - Core Project Dependencies
+kafka-python-ng==2.2.3
 confluent-kafka>=2.3.0
 jsonschema>=4.20.0
 python-dotenv>=1.0.0
@@ -8,4 +8,3 @@ PyYAML>=6.0.0
 pandas>=2.0.0
 dbt-snowflake>=1.7.0
 streamlit>=1.30.0
-
